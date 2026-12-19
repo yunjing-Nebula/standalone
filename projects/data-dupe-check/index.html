@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DataDedup - 数据查重工具</title>
+  <link rel="preconnect" href="https://fonts.googleapis.cn">
+  <link rel="preconnect" href="https://fonts.gstatic.cn" crossorigin>
+  <link href="https://fonts.googleapis.cn/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface-2: #232734;
+      --surface-3: #2a2f3e;
+      --border: #2e3348;
+      --border-focus: #6366f1;
+      --text: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --accent-bg: rgba(99, 102, 241, 0.1);
+      --danger: #ef4444;
+      --danger-bg: rgba(239, 68, 68, 0.12);
+      --danger-border: rgba(239, 68, 68, 0.3);
+      --success: #22c55e;
+      --success-bg: rgba(34, 197, 94, 0.1);
+      --warning: #f59e0b;
+      --warning-bg: rgba(245, 158, 11, 0.1);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.2);
+      --shadow-lg: 0 4px 24px rgba(0,0,0,0.4);
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* Header */
+    .header {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, var(--accent), #a78bfa);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      color: white;
+      font-family: var(--font-mono);
+    }
+
+    .header-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .header-title span {
+      color: var(--accent);
+    }
+
+    .header-badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      background: var(--accent-bg);
+      color: var(--accent);
+      border-radius: 20px;
+      font-weight: 600;
+      border: 1px solid rgba(99, 102, 241, 0.2);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .header-hint svg {
+      width: 14px;
+      height: 14px;
+      color: var(--success);
+    }
+
+    /* Main Layout */
+    .main {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      min-height: calc(100vh - 65px);
+    }
+
+    @media (max-width: 900px) {
+      .main { grid-template-columns: 1fr; }
+    }
+
+    /* Panels */
+    .panel {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .panel-input {
+      border-right: 1px solid var(--border);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-title .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .panel-title .dot.green { background: var(--success); }
+
+    /* Textarea */
+    .input-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .textarea-wrapper {
+      position: relative;
+      flex: 1;
+    }
+
+    textarea {
+      width: 100%;
+      height: 100%;
+      min-height: 260px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      line-height: 1.7;
+      resize: vertical;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    }
+
+    textarea::placeholder {
+      color: var(--text-muted);
+    }
+
+    .char-count {
+      position: absolute;
+      bottom: 10px;
+      right: 12px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      pointer-events: none;
+    }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: var(--font-sans);
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--surface-3);
+      border-color: var(--text-muted);
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-danger {
+      color: var(--danger);
+      border-color: var(--danger-border);
+      background: var(--danger-bg);
+    }
+
+    .btn-danger:hover {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: var(--danger);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .btn-sm svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    /* Separator info */
+    .separator-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .separator-info .label {
+      color: var(--text-muted);
+    }
+
+    .separator-tag {
+      padding: 2px 8px;
+      background: var(--accent-bg);
+      color: var(--accent);
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    /* Stats Cards */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 600px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stat-card.highlight {
+      border-color: var(--danger-border);
+      background: var(--danger-bg);
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 600;
+    }
+
+    .stat-value {
+      font-size: 26px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: -0.02em;
+    }
+
+    .stat-card.highlight .stat-value {
+      color: var(--danger);
+    }
+
+    /* Sort Controls */
+    .result-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .sort-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .sort-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      font-family: var(--font-sans);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .sort-btn:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+    .sort-btn:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+
+    .sort-btn.active {
+      background: var(--accent-bg);
+      color: var(--accent);
+      border-color: rgba(99, 102, 241, 0.3);
+    }
+
+    /* Result Items */
+    .result-section {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .result-list {
+      flex: 1;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 4px;
+    }
+
+    .result-list::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .result-list::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .result-list::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 3px;
+    }
+
+    .item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      transition: background 0.1s;
+    }
+
+    .item-row:hover {
+      background: var(--surface-2);
+    }
+
+    .item-row.dup {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+    }
+
+    .item-row.dup:hover {
+      background: rgba(239, 68, 68, 0.18);
+    }
+
+    .item-value {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      word-break: break-all;
+    }
+
+    .item-index {
+      color: var(--text-muted);
+      font-size: 11px;
+      min-width: 28px;
+      text-align: right;
+      user-select: none;
+    }
+
+    .dup-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      background: rgba(239, 68, 68, 0.2);
+      color: var(--danger);
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .dup-badge svg {
+      width: 12px;
+      height: 12px;
+    }
+
+    /* Empty State */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: var(--text-muted);
+      padding: 48px 24px;
+    }
+
+    .empty-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .empty-icon svg {
+      width: 28px;
+      height: 28px;
+      color: var(--text-muted);
+    }
+
+    .empty-state h3 {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .empty-state p {
+      font-size: 13px;
+      text-align: center;
+      max-width: 280px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 10px 20px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 1000;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Duplicate Summary Section */
+    .dup-summary {
+      background: var(--surface);
+      border: 1px solid var(--danger-border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+
+    .dup-summary-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--danger);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dup-summary-title svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    .dup-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .dup-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .dup-tag .count {
+      font-size: 11px;
+      color: var(--danger);
+      font-weight: 700;
+      background: rgba(239, 68, 68, 0.15);
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+
+    /* No duplicates banner */
+    .no-dup-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px;
+      background: var(--success-bg);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      border-radius: var(--radius);
+      color: var(--success);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .no-dup-banner svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    /* Animations */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .fade-in {
+      animation: fadeIn 0.25s ease-out;
+    }
+
+    /* Scrollbar for result panel */
+    .panel-result {
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">D</div>
+      <div class="header-title">Data<span>Dedup</span></div>
+      <div class="header-badge">v1.0</div>
+    </div>
+    <div class="header-right">
+      <div class="header-hint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        100% 本地处理 · 数据不上传
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <div class="main">
+    <!-- Input Panel -->
+    <div class="panel panel-input">
+      <div class="panel-header">
+        <div class="panel-title"><span class="dot"></span>INPUT</div>
+        <div class="btn-row">
+          <button class="btn btn-primary btn-sm" id="dedupBtn" onclick="runDedup()" title="开始查重">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            查重
+          </button>
+          <button class="btn btn-sm" onclick="loadExample()" title="加载示例数据">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            示例数据
+          </button>
+          <button class="btn btn-sm btn-danger" onclick="clearAll()" title="清空所有">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            清空
+          </button>
+        </div>
+      </div>
+
+      <div class="input-area">
+        <div class="textarea-wrapper">
+          <textarea id="inputArea" placeholder="在此粘贴或输入数据...&#10;&#10;支持的分隔符：逗号、空格、Tab、换行、分号&#10;&#10;示例：1, 2, 3, 4, 5, 6, 1, 5" spellcheck="false"></textarea>
+          <div class="char-count" id="charCount">0 字符</div>
+        </div>
+
+        <div class="separator-info" id="separatorInfo" style="display:none;">
+          <span class="label">检测到分隔符：</span>
+          <span class="separator-tag" id="separatorTag">,</span>
+          <span class="label" id="itemPreview"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Panel -->
+    <div class="panel panel-result" id="resultPanel">
+      <div class="panel-header">
+        <div class="panel-title"><span class="dot green"></span>RESULT</div>
+        <div class="btn-row" id="resultActions" style="display:none;">
+          <button class="btn btn-sm" onclick="copyResult()" title="复制结果">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            复制
+          </button>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        </div>
+        <h3>等待输入数据</h3>
+        <p>在左侧输入数据后点击"开始查重"，结果将在此展示</p>
+      </div>
+
+      <!-- Result Content (hidden initially) -->
+      <div id="resultContent" style="display:none;" class="fade-in">
+        <!-- Stats -->
+        <div class="stats-grid" id="statsGrid"></div>
+
+        <!-- Duplicate Summary -->
+        <div id="dupSummary"></div>
+
+        <!-- Controls -->
+        <div class="result-controls">
+          <div class="panel-title" style="font-size:12px;">全部数据项</div>
+          <div class="sort-group">
+            <button class="sort-btn active" id="sortOriginal" onclick="sortItems('original')">原始顺序</button>
+            <button class="sort-btn" id="sortCount" onclick="sortItems('count')">按次数排序</button>
+          </div>
+        </div>
+
+        <!-- Items List -->
+        <div class="result-list" id="resultList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // State
+    let currentItems = [];
+    let currentDupMap = {};
+    let currentSort = 'original';
+
+    // DOM refs
+    const inputArea = document.getElementById('inputArea');
+    const charCount = document.getElementById('charCount');
+    const separatorInfo = document.getElementById('separatorInfo');
+    const separatorTag = document.getElementById('separatorTag');
+    const itemPreview = document.getElementById('itemPreview');
+    const emptyState = document.getElementById('emptyState');
+    const resultContent = document.getElementById('resultContent');
+    const resultActions = document.getElementById('resultActions');
+    const statsGrid = document.getElementById('statsGrid');
+    const dupSummary = document.getElementById('dupSummary');
+    const resultList = document.getElementById('resultList');
+
+    // Input events
+    inputArea.addEventListener('input', () => {
+      const len = inputArea.value.length;
+      charCount.textContent = `${len} 字符`;
+      detectSeparator();
+    });
+
+    // Auto-detect separator
+    function detectSeparator() {
+      const text = inputArea.value.trim();
+      if (!text) {
+        separatorInfo.style.display = 'none';
+        return;
+      }
+
+      const separators = [
+        { name: '逗号 ,', regex: /,/ },
+        { name: '分号 ;', regex: /;/ },
+        { name: 'Tab \\t', regex: /\t/ },
+        { name: '换行 \\n', regex: /\n/ },
+        { name: '空格', regex: / / },
+      ];
+
+      let best = null;
+      let bestCount = 0;
+
+      for (const sep of separators) {
+        const matches = text.match(sep.regex);
+        const count = matches ? matches.length : 0;
+        if (count > bestCount) {
+          bestCount = count;
+          best = sep;
+        }
+      }
+
+      if (best && bestCount > 0) {
+        const items = parseItems(text);
+        separatorInfo.style.display = 'flex';
+        separatorTag.textContent = best.name;
+        itemPreview.textContent = `— 共 ${items.length} 项`;
+      } else {
+        separatorInfo.style.display = 'none';
+      }
+    }
+
+    // Parse items from text
+    function parseItems(text) {
+      // Split by any common separator: comma, semicolon, tab, newline, or multiple spaces
+      return text
+        .split(/[,;\t\n]+|\s{2,}|\s+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 0);
+    }
+
+    // Run dedup
+    function runDedup() {
+      const text = inputArea.value.trim();
+      if (!text) {
+        showToast('请先输入数据');
+        return;
+      }
+
+      const items = parseItems(text);
+      if (items.length === 0) {
+        showToast('未检测到有效数据项');
+        return;
+      }
+
+      // Count occurrences
+      const countMap = {};
+      const orderMap = {};
+      items.forEach((item, idx) => {
+        countMap[item] = (countMap[item] || 0) + 1;
+        if (!(item in orderMap)) {
+          orderMap[item] = idx;
+        }
+      });
+
+      // Find duplicates and unique-only items
+      const dupMap = {};
+      const uniqueOnly = [];
+      for (const [key, count] of Object.entries(countMap)) {
+        if (count > 1) {
+          dupMap[key] = count;
+        } else {
+          uniqueOnly.push(key);
+        }
+      }
+
+      // Deduplicated items (preserve first-occurrence order)
+      const seen = new Set();
+      const dedupedItems = [];
+      items.forEach(item => {
+        if (!seen.has(item)) {
+          seen.add(item);
+          dedupedItems.push(item);
+        }
+      });
+
+      // Store state
+      currentItems = dedupedItems;
+      currentDupMap = dupMap;
+      currentSort = 'original';
+
+      // Render
+      renderStats(items.length, uniqueOnly.length, dupMap);
+      renderDupSummary(dupMap);
+      renderItems(dedupedItems, countMap, dupMap, 'original');
+
+      // Show result
+      emptyState.style.display = 'none';
+      resultContent.style.display = 'flex';
+      resultContent.className = 'result-section fade-in';
+      resultActions.style.display = 'flex';
+
+      // Update sort buttons
+      document.getElementById('sortOriginal').classList.add('active');
+      document.getElementById('sortCount').classList.remove('active');
+
+      const dupCount = Object.keys(dupMap).length;
+      if (dupCount > 0) {
+        showToast(`发现 ${dupCount} 个重复项`);
+      } else {
+        showToast('未发现重复项');
+      }
+    }
+
+    // Render stats
+    function renderStats(total, uniqueCount, dupMap) {
+      const dupCount = Object.keys(dupMap).length;
+      const dupTotal = Object.values(dupMap).reduce((s, c) => s + c, 0);
+
+      statsGrid.innerHTML = `
+        <div class="stat-card">
+          <div class="stat-label">总项数</div>
+          <div class="stat-value">${total}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">唯一项</div>
+          <div class="stat-value">${uniqueCount}</div>
+        </div>
+        <div class="stat-card highlight">
+          <div class="stat-label">重复项</div>
+          <div class="stat-value">${dupCount}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">重复总数</div>
+          <div class="stat-value">${dupTotal}</div>
+        </div>
+      `;
+    }
+
+    // Render duplicate summary
+    function renderDupSummary(dupMap) {
+      const entries = Object.entries(dupMap);
+      if (entries.length === 0) {
+        dupSummary.innerHTML = `
+          <div class="no-dup-banner">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            所有数据项均唯一，无重复
+          </div>
+        `;
+        return;
+      }
+
+      // Sort by count descending for summary
+      entries.sort((a, b) => b[1] - a[1]);
+
+      const tags = entries.map(([val, count]) =>
+        `<div class="dup-tag">${escapeHtml(val)}<span class="count">x${count}</span></div>`
+      ).join('');
+
+      dupSummary.innerHTML = `
+        <div class="dup-summary">
+          <div class="dup-summary-title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            重复项详情
+          </div>
+          <div class="dup-tags">${tags}</div>
+        </div>
+      `;
+    }
+
+    // Render items list
+    function renderItems(items, countMap, dupMap, sortMode) {
+      // items is already deduplicated, each value appears once
+      let indexed = items.map((val, idx) => ({ val, idx }));
+
+      if (sortMode === 'count') {
+        // Sort: duplicates first (by count desc), then unique items by first occurrence
+        indexed.sort((a, b) => {
+          const aDup = a.val in dupMap;
+          const bDup = b.val in dupMap;
+          if (aDup && bDup) {
+            const countDiff = dupMap[b.val] - dupMap[a.val];
+            return countDiff !== 0 ? countDiff : a.idx - b.idx;
+          }
+          if (aDup) return -1;
+          if (bDup) return 1;
+          return a.idx - b.idx;
+        });
+      }
+
+      const html = indexed.map(({ val, idx }) => {
+        const isDup = val in dupMap;
+        const cls = isDup ? 'item-row dup' : 'item-row';
+        const badge = isDup
+          ? `<div class="dup-badge">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+               重复 x${dupMap[val]}
+             </div>`
+          : '';
+        return `
+          <div class="${cls}">
+            <div class="item-value">
+              <span class="item-index">${idx + 1}</span>
+              <span>${escapeHtml(val)}</span>
+            </div>
+            ${badge}
+          </div>
+        `;
+      }).join('');
+
+      resultList.innerHTML = html;
+    }
+
+    // Sort handler
+    function sortItems(mode) {
+      currentSort = mode;
+      document.getElementById('sortOriginal').classList.toggle('active', mode === 'original');
+      document.getElementById('sortCount').classList.toggle('active', mode === 'count');
+
+      // Recount from original input
+      const text = inputArea.value.trim();
+      const rawItems = parseItems(text);
+      const countMap = {};
+      rawItems.forEach(item => {
+        countMap[item] = (countMap[item] || 0) + 1;
+      });
+
+      renderItems(currentItems, countMap, currentDupMap, mode);
+    }
+
+    // Load example
+    function loadExample() {
+      inputArea.value = '1, 2, 3, 4, 5, 6, 1, 5, 3, 7, 8, 2, 9, 10, 3, apple, banana, apple, cherry, banana, apple';
+      inputArea.dispatchEvent(new Event('input'));
+      showToast('已加载示例数据');
+    }
+
+    // Clear all
+    function clearAll() {
+      inputArea.value = '';
+      charCount.textContent = '0 字符';
+      separatorInfo.style.display = 'none';
+      emptyState.style.display = 'flex';
+      resultContent.style.display = 'none';
+      resultActions.style.display = 'none';
+      currentItems = [];
+      currentDupMap = {};
+      showToast('已清空');
+    }
+
+    // Copy result
+    function copyResult() {
+      if (currentItems.length === 0) return;
+
+      // Recount from original input for accurate stats
+      const text = inputArea.value.trim();
+      const rawItems = parseItems(text);
+      const countMap = {};
+      rawItems.forEach(item => {
+        countMap[item] = (countMap[item] || 0) + 1;
+      });
+
+      const uniqueOnlyCount = Object.values(countMap).filter(c => c === 1).length;
+      const dupTotal = Object.values(currentDupMap).reduce((s, c) => s + c, 0);
+
+      const lines = ['=== 数据查重报告 ===', ''];
+      lines.push(`总项数: ${rawItems.length}`);
+      lines.push(`去重后: ${currentItems.length}`);
+      lines.push(`唯一项（仅出现1次）: ${uniqueOnlyCount}`);
+      lines.push(`重复项: ${Object.keys(currentDupMap).length}`);
+      lines.push(`重复总数: ${dupTotal}`);
+      lines.push('');
+
+      if (Object.keys(currentDupMap).length > 0) {
+        lines.push('--- 重复项 ---');
+        const entries = Object.entries(currentDupMap).sort((a, b) => b[1] - a[1]);
+        entries.forEach(([val, count]) => {
+          lines.push(`  "${val}" 出现 ${count} 次`);
+        });
+      } else {
+        lines.push('无重复项');
+      }
+
+      lines.push('');
+      lines.push('--- 全部数据（去重） ---');
+      currentItems.forEach((item, idx) => {
+        const dup = item in currentDupMap ? ` [重复 x${currentDupMap[item]}]` : '';
+        lines.push(`  ${idx + 1}. ${item}${dup}`);
+      });
+
+      const reportText = lines.join('\n');
+
+      navigator.clipboard.writeText(reportText).then(() => {
+        showToast('结果已复制到剪贴板');
+      }).catch(() => {
+        // Fallback
+        const ta = document.createElement('textarea');
+        ta.value = reportText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('结果已复制到剪贴板');
+      });
+    }
+
+    // Toast
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    // Escape HTML
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // Keyboard shortcut: Ctrl+Enter to run
+    inputArea.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        runDedup();
+      }
+    });
+  </script>
+</body>
+</html>

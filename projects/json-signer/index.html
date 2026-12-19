@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="纯前端 JSON 签名工具，支持 MD5 与 SHA256withRSA，本地计算，数据不出浏览器" />
+    <title>JSON 签名工具 · MD5 / RSA</title>
+    <link rel="stylesheet" href="styles/main.css?v=3" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="site-header">
+        <div class="seal" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+            <path d="M5 12.2C5 7.8 8.6 5.6 12 5.6s7 2.2 7 6.6" />
+            <path d="M8 12.4c0-2.4 1.7-3.9 4-3.9s4 1.5 4 3.9" />
+            <path d="M12 11.6v3.6" />
+            <path d="M9.6 14.2c0 1.8-.3 3.2-1 4.6" />
+            <path d="M14.4 14.2c0 2 .2 3.4.9 4.7" />
+            <path d="M12 14.8v3.8" />
+          </svg>
+        </div>
+        <div class="site-title">
+          <h1>JSON 签名工具</h1>
+          <p>MD5 / SHA256withRSA · 全程浏览器本地计算，数据不上传</p>
+        </div>
+      </header>
+
+      <main class="container">
+        <!-- 1. 待签 JSON -->
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">待签报文 <em>PAYLOAD</em></span>
+            <span id="jsonStatus" class="status-chip"><i class="dot dot-idle"></i>等待输入</span>
+          </div>
+          <textarea
+            id="jsonInput"
+            class="textarea"
+            spellcheck="false"
+            placeholder='{"orderId": "A20241009-001", "amount": 1299.00}'
+          ></textarea>
+          <div class="card-foot">
+            <button class="btn btn-ghost btn-sm" id="formatBtn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h16M4 18h7" /><path d="M18 4v4M16 8h4" /></svg>
+              格式化 JSON
+            </button>
+            <span id="jsonMeta" class="foot-meta"></span>
+          </div>
+        </section>
+
+        <!-- 2. 签名方式 -->
+        <section class="block">
+          <div class="block-title">签名方式 <em>ALGORITHM</em></div>
+          <div class="segmented" id="segControl" role="tablist" data-pos="0">
+            <span class="seg-thumb" id="segThumb" aria-hidden="true"></span>
+            <button class="seg-btn is-active" id="tabMd5" type="button" role="tab" aria-selected="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0H5a2 2 0 0 1-2-2v-4m6 6h10a2 2 0 0 0 2-2v-4" /></svg>
+              MD5
+            </button>
+            <button class="seg-btn" id="tabRsa" type="button" role="tab" aria-selected="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5" /><path d="M10.7 12.3 21 3m-4 0h4v4m-7 6 5 5" /></svg>
+              RSA
+            </button>
+            <button class="seg-btn" id="tabAes" type="button" role="tab" aria-selected="false">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+              AES
+            </button>
+          </div>
+          <p class="algo-desc" id="algoDesc">md5(JSON 原文 + secret)，输出 32 位小写十六进制字符串</p>
+        </section>
+
+        <!-- 3. 密钥 -->
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title" id="keyTitle">密钥 <em>SECRET</em></span>
+          </div>
+
+          <div class="key-pane" id="paneMd5">
+            <div class="secret-row">
+              <input
+                id="secretInput"
+                class="input"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="请输入拼接用密钥（secret），或点击随机生成"
+              />
+              <button class="btn btn-ghost" id="genSecretBtn" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none" /><circle cx="16" cy="8" r="1.3" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" /><circle cx="8" cy="16" r="1.3" fill="currentColor" stroke="none" /><circle cx="16" cy="16" r="1.3" fill="currentColor" stroke="none" /></svg>
+                随机生成
+              </button>
+            </div>
+            <p class="hint">签名原文为 <code>JSON 字符串 + secret</code> 直接拼接，密钥区分大小写、不做 trim；随机生成使用密码学安全随机源（32 字节，64 位十六进制字符）。</p>
+          </div>
+
+          <div class="key-pane is-hidden" id="paneRsa">
+            <div class="gen-row">
+              <div class="seg-bits" id="bitsControl">
+                <span class="seg-bits-thumb" aria-hidden="true"></span>
+                <button class="seg-bits-btn is-active" type="button" data-bits="2048">2048</button>
+                <button class="seg-bits-btn" type="button" data-bits="3072">3072</button>
+                <button class="seg-bits-btn" type="button" data-bits="4096">4096</button>
+              </div>
+              <button class="btn btn-ghost" id="genRsaBtn" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5" /><path d="M10.7 12.3 21 3m-4 0h4v4" /></svg>
+                <span id="genRsaLabel">生成密钥对</span>
+              </button>
+            </div>
+            <textarea
+              id="pemInput"
+              class="textarea textarea-sm"
+              spellcheck="false"
+              placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;MIIEpAIBAAKCAQEA...&#10;-----END RSA PRIVATE KEY-----"
+            ></textarea>
+            <div class="pub-box is-hidden" id="pubBox">
+              <div class="pub-head">
+                <span>配套公钥 <em>PUBLIC KEY</em></span>
+                <button class="btn btn-ghost btn-sm" id="copyPubBtn" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+                  <span id="copyPubLabel">复制公钥</span>
+                </button>
+              </div>
+              <pre class="pub-text" id="pubText"></pre>
+            </div>
+            <p class="hint">支持粘贴 PKCS#1（BEGIN RSA PRIVATE KEY）与 PKCS#8（BEGIN PRIVATE KEY）PEM 私钥，也可在上方选择位数本地生成密钥对；算法 SHA256withRSA，输出 Base64。</p>
+          </div>
+
+          <div class="key-pane is-hidden" id="paneAes">
+            <div class="gen-row">
+              <div class="seg-bits" id="aesBitsControl" data-pos="2">
+                <span class="seg-bits-thumb" aria-hidden="true"></span>
+                <button class="seg-bits-btn" type="button" data-bits="128">128</button>
+                <button class="seg-bits-btn" type="button" data-bits="192">192</button>
+                <button class="seg-bits-btn is-active" type="button" data-bits="256">256</button>
+              </div>
+              <button class="btn btn-ghost" id="genAesBtn" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8" cy="8" r="1.3" fill="currentColor" stroke="none" /><circle cx="16" cy="8" r="1.3" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none" /><circle cx="8" cy="16" r="1.3" fill="currentColor" stroke="none" /><circle cx="16" cy="16" r="1.3" fill="currentColor" stroke="none" /></svg>
+                生成密钥
+              </button>
+            </div>
+            <div class="secret-row">
+              <input
+                id="aesKeyInput"
+                class="input"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="AES 密钥（Hex），可手动输入或点击生成"
+              />
+            </div>
+            <div class="mode-row">
+              <span class="mode-label">加密模式</span>
+              <div class="seg-bits is-two seg-mode" id="aesModeControl" data-pos="0">
+                <span class="seg-bits-thumb" aria-hidden="true"></span>
+                <button class="seg-bits-btn is-active" type="button" data-mode="cbc">CBC</button>
+                <button class="seg-bits-btn" type="button" data-mode="ecb">ECB</button>
+              </div>
+            </div>
+            <p class="hint">对 JSON 原文做 AES 加密（PKCS#7 填充），输出 Base64；CBC 模式使用随机 IV 并前置在密文前（16 字节）。密钥为 Hex 格式：32 / 48 / 64 位十六进制字符，对应 128 / 192 / 256 位。</p>
+          </div>
+        </section>
+
+        <!-- 错误提示 -->
+        <div class="alert" id="alertBox" role="alert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16.5v.5" /></svg>
+          <span id="alertText"></span>
+        </div>
+
+        <!-- 4. 签署 -->
+        <div class="sign-row">
+          <button class="btn btn-primary" id="signBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5 9 12l4 3.5L21 7" /><path d="M15 7h6v6" /></svg>
+            生成签名
+          </button>
+        </div>
+
+        <!-- 5. 结果 -->
+        <section class="card result-card" id="resultCard">
+          <div class="card-head">
+            <span class="card-title">签名结果 <em>SIGNATURE</em></span>
+            <span id="resultTag" class="result-tag is-hidden"></span>
+          </div>
+          <div class="result-box" id="resultBox">
+            <p class="result-empty" id="resultEmpty">签名结果将显示在这里</p>
+            <pre class="result-text is-hidden" id="resultText"></pre>
+          </div>
+          <div class="card-foot">
+            <button class="btn btn-ghost btn-sm" id="copyBtn" type="button" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+              <span id="copyLabel">复制结果</span>
+            </button>
+            <button class="btn btn-ghost btn-sm" id="clearBtn" type="button" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2m-8 0v13a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V7" /></svg>
+              清空
+            </button>
+          </div>
+        </section>
+      </main>
+
+      <footer class="site-footer">
+        <p>所有计算均在浏览器本地完成 · 加密引擎 node-forge（本地化，离线可用）</p>
+      </footer>
+    </div>
+
+    <script src="vendor/forge.min.js"></script>
+    <script src="scripts/app.js?v=3" defer></script>
+  </body>
+</html>

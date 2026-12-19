@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DataForge - 数据整理工具</title>
+  <link rel="preconnect" href="https://fonts.googleapis.cn">
+  <link rel="preconnect" href="https://fonts.gstatic.cn" crossorigin>
+  <link href="https://fonts.googleapis.cn/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/main.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-left">
+        <div class="logo">&#9638;</div>
+        <div>
+          <h1 class="header-title">DataForge</h1>
+          <p class="header-desc">本地数据解析与整理工具 &mdash; 所有处理在浏览器中完成，数据不会上传</p>
+        </div>
+      </div>
+    </header>
+
+    <section class="input-section">
+      <div class="input-grid">
+        <div class="input-panel">
+          <div class="panel-header">
+            <span class="panel-title">粘贴文本</span>
+            <button class="btn btn-ghost btn-sm" id="btn-example">示例数据</button>
+          </div>
+          <textarea class="paste-area" id="paste-area" placeholder="将数据粘贴到此处...&#10;&#10;支持 Tab 分隔、逗号分隔、空格分隔的文本格式" spellcheck="false"></textarea>
+          <div class="panel-actions">
+            <button class="btn btn-primary" id="btn-parse">&#9654; 解析数据</button>
+            <button class="btn btn-ghost" id="btn-clear-input">清空</button>
+          </div>
+        </div>
+
+        <div class="input-panel">
+          <div class="panel-header">
+            <span class="panel-title">上传文件</span>
+          </div>
+          <div class="upload-zone" id="upload-zone">
+            <div class="upload-icon">
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </div>
+            <p class="upload-text">拖拽文件到此处，或 <label for="file-input" class="upload-link">点击选择</label></p>
+            <p class="upload-hint">支持 .txt / .csv / .xls / .xlsx 格式</p>
+            <input type="file" id="file-input" accept=".txt,.csv,.xls,.xlsx" hidden>
+          </div>
+          <div class="file-info" id="file-info" hidden>
+            <span class="file-name" id="file-name"></span>
+            <button class="btn btn-ghost btn-sm" id="btn-clear-file">移除</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="result-section" id="result-section" hidden>
+      <div class="result-bar">
+        <div class="stats">
+          <span class="stat-item"><span class="stat-label">总行数</span><span class="stat-value" id="stat-rows">0</span></span>
+          <span class="stat-item"><span class="stat-label">列数</span><span class="stat-value" id="stat-cols">0</span></span>
+          <span class="stat-item" id="stat-filtered-wrap" hidden><span class="stat-label">筛选结果</span><span class="stat-value" id="stat-filtered">0</span></span>
+        </div>
+        <div class="result-actions">
+          <button class="btn btn-ghost btn-sm" id="btn-edit-headers">编辑表头</button>
+          <div class="search-box">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+            </svg>
+            <input type="text" class="search-input" id="global-search" placeholder="全局搜索...">
+          </div>
+        </div>
+      </div>
+
+      <div class="header-editor" id="header-editor" hidden>
+        <p class="editor-hint">编辑列名，多个词用空格分隔。每列一个名称，用逗号分隔各列：</p>
+        <input type="text" class="header-editor-input" id="header-editor-input" spellcheck="false">
+        <div class="editor-actions">
+          <button class="btn btn-primary btn-sm" id="btn-apply-headers">应用</button>
+          <button class="btn btn-ghost btn-sm" id="btn-cancel-headers">取消</button>
+        </div>
+      </div>
+
+      <div class="table-container" id="table-container">
+        <table class="data-table" id="data-table">
+          <thead><tr id="table-header"></tr></thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+
+      <div class="pagination-bar">
+        <div class="page-size-control">
+          <span class="page-size-label">每页</span>
+          <select class="page-size-select" id="page-size">
+            <option value="10">10</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+          </select>
+          <span class="page-size-label">条</span>
+        </div>
+        <div class="page-nav" id="page-nav"></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="/scripts/main.js"></script>
+</body>
+</html>

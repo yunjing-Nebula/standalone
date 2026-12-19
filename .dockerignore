@@ -1,0 +1,11 @@
+.git
+.deploy
+logs
+*.log
+**/node_modules
+**/.next
+**/dist
+**/.git
+**/.media-data
+projects/LabelCraft-Web
+projects/-data-format-kit-

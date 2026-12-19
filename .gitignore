@@ -1,0 +1,10 @@
+logs/
+node_modules/
+.deploy/
+.next/
+dist/
+.media-data/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
