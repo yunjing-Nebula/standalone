@@ -9,6 +9,7 @@
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -16,8 +17,22 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROJECTS = path.join(ROOT, 'projects');
-const LOG_DIR = path.join(ROOT, 'logs');
-fs.mkdirSync(LOG_DIR, { recursive: true });
+
+// 部署沙箱对代码目录可能只读（mkdir 会 ENOENT），日志回退到系统临时目录
+function resolveLogDir() {
+  const preferred = path.join(ROOT, 'logs');
+  try {
+    fs.mkdirSync(preferred, { recursive: true });
+    return preferred;
+  } catch {
+    const fallback = path.join(os.tmpdir(), 'nebula-hub-logs');
+    fs.mkdirSync(fallback, { recursive: true });
+    console.warn(`[warn] 项目目录不可写，日志改写到 ${fallback}`);
+    return fallback;
+  }
+}
+
+const LOG_DIR = resolveLogDir();
 
 const HUB_PORT = Number(process.env.HUB_PORT || 8088);
 const FILE_CONVERT_PORT = Number(process.env.FILE_CONVERT_PORT || 5001);

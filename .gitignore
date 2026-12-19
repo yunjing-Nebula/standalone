@@ -4,6 +4,7 @@ node_modules/
 .next/
 dist/
 .media-data/
+.preview
 .idea/
 .DS_Store
 Thumbs.db
